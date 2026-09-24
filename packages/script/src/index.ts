@@ -5,6 +5,12 @@ import path from "path"
 const rootPkgPath = path.resolve(import.meta.dir, "../../../package.json")
 const rootPkg = await Bun.file(rootPkgPath).json()
 const expectedBunVersion = rootPkg.packageManager?.split("@")[1]
+const packageVersion = await Bun.file(path.resolve(import.meta.dir, "../../opencode/package.json"))
+  .json()
+  .then((value) => {
+    if (!value || typeof value !== "object" || !("version" in value)) return undefined
+    return typeof value.version === "string" ? value.version : undefined
+  })
 
 if (!expectedBunVersion) {
   throw new Error("packageManager field not found in root package.json")
@@ -33,6 +39,7 @@ const IS_PREVIEW = CHANNEL !== "latest"
 
 const VERSION = await (async () => {
   if (env.OPENCODE_VERSION) return env.OPENCODE_VERSION
+  if (packageVersion?.endsWith(".local")) return packageVersion
   if (IS_PREVIEW) return `0.0.0-${CHANNEL}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`
   const version = await fetch("https://registry.npmjs.org/opencode-ai/latest")
     .then((res) => {
