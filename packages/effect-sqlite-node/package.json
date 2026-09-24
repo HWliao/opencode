@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "version": "1.18.31.local",
+  "version": "1.18.32.local",
   "name": "@opencode-ai/effect-sqlite-node",
   "type": "module",
   "license": "MIT",

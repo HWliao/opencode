@@ -1,6 +1,6 @@
 {
   "name": "@opencode-ai/console-app",
-  "version": "1.18.31.local",
+  "version": "1.18.32.local",
   "type": "module",
   "license": "MIT",
   "scripts": {
