@@ -65,10 +65,10 @@ If the client sets `clientCapabilities._meta["terminal-auth"]` to `true`, the au
 an ACP client instead.
 
 If the client reports that the process exited or wrote invalid protocol output, add `--print-logs` before `acp` in the
-client's arguments. OpenCode then writes its ACP and private server logs to stderr. Stdout carries only ACP messages.
+client's arguments. Add `--standalone` to include private server logs on stderr. Stdout carries only ACP messages.
 
 ```bash
-opencode --print-logs acp
+opencode --print-logs acp --standalone
 ```
 
 ## Protocol reference
@@ -82,9 +82,11 @@ OpenCode adds. Clients that don't recognize these keys can ignore them. The
 The client starts `opencode acp` as a child process. The two exchange newline-delimited JSON-RPC messages over stdin and
 stdout, using ACP protocol version 1.
 
-`opencode acp` starts a private OpenCode server for its own use. It doesn't connect to the shared background service,
-and it doesn't open a network port for ACP. One process can serve many ACP sessions. It exits when the client closes
-stdin.
+`opencode acp` uses the shared background service by default and starts it if needed. If the running service has a
+different version, ACP reports an error. Closing stdin exits the ACP process and leaves the shared service running.
+
+Use `opencode acp --standalone` for a private backend or `opencode acp --server http://localhost:4096` to connect to a
+specific backend. The ACP protocol still uses stdin and stdout.
 
 ### Capabilities
 

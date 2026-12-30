@@ -151,6 +151,7 @@ test("global --server and --standalone flags parse in any position for server-co
     [["models", "--server", url], "opencode models"],
     [["--server", url, "run", "hello"], "opencode run"],
     [["run", "hello", "--server", url], "opencode run"],
+    [["acp", "--server", url], "opencode acp"],
   ]
 
   for (const [args, expectedPath] of serverCases) {
@@ -162,6 +163,10 @@ test("global --server and --standalone flags parse in any position for server-co
   captured.length = 0
   await runArgs(["session", "--standalone", "list"])
   expect(captured).toEqual([{ path: "opencode session list", server: undefined, standalone: true }])
+
+  captured.length = 0
+  await runArgs(["acp", "--standalone"])
+  expect(captured).toEqual([{ path: "opencode acp", server: undefined, standalone: true }])
 
   const inferred = [
     ["example.com", "https://example.com"],

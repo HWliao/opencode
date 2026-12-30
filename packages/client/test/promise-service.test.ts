@@ -104,6 +104,19 @@ test("reports a failed registered service", async () => {
   )
 })
 
+test("keeps a service that recovers after three health probe timeouts", async () => {
+  await using fixture = await serviceFixture()
+  const existing = fixture.spawn("recovering")
+  await fixture.waitForFile()
+
+  const endpoint = await ensure(
+    { file: fixture.registration, version: "test", command: [] },
+    { spawnDelay: 5_000, unresponsiveAfterMs: 30_000 },
+  )
+  const response = await fetch(new URL("/api/info", endpoint.url))
+  expect(await response.json()).toMatchObject({ version: "test", pid: existing.pid })
+})
+
 test("retains a contender failure until the deadline while its survivor stalls", async () => {
   await using fixture = await serviceFixture()
   const deadline = 500

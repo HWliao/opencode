@@ -72,6 +72,8 @@ export async function createAcpFixture(
     },
   })
   await Bun.write(path.join(config, "opencode.json"), JSON.stringify(verifierConfig(`http://127.0.0.1:${llm.port}/v1`)))
+  // Keep each protocol fixture's server tied to the agent's lifetime.
+  await Bun.write(path.join(config, "service-local.json"), JSON.stringify({ disabled: true }))
   await Bun.write(models, "{}")
 
   const processes = new Set<AcpProcess>()

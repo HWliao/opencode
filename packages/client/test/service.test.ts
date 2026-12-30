@@ -178,7 +178,29 @@ test("reports a failed registered service without spawning", async () => {
   expect(process.exitCode).toBe(null)
 })
 
-test("evicts an unresponsive registered service before starting its replacement", async () => {
+test("keeps a service that recovers after three health probe timeouts", async () => {
+  await using fixture = await serviceFixture()
+  const existing = fixture.spawn("recovering")
+  await fixture.waitForFile()
+
+  const endpoint = await run(
+    ensure({ file: fixture.registration, version: "test", command: [] }, { spawnDelay: 5_000, unresponsiveAfterMs: 30_000 }),
+  )
+  expect(await status(endpoint.url)).toMatchObject({ version: "test", pid: existing.pid })
+})
+
+test("reports a version mismatch without replacing a service that is starting", async () => {
+  await using fixture = await serviceFixture()
+  const existing = fixture.spawn("starting")
+  await fixture.waitForFile()
+
+  await expect(
+    run(ensure({ file: fixture.registration, version: "other", versionMismatch: "error", command: [] })),
+  ).rejects.toThrow("Background server version does not match this client")
+  expect(existing.exitCode).toBeNull()
+})
+
+test("evicts an unresponsive registered service once the configured duration has elapsed", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration
   const existing = fixture.spawn("hanging")
@@ -186,16 +208,15 @@ test("evicts an unresponsive registered service before starting its replacement"
   const original = await Bun.file(registration).json()
 
   const endpoint = await run(
-    ensure({
-      file: registration,
-      version: "test",
-      command: fixture.command("delayed", "10"),
-    }),
+    ensure(
+      { file: registration, version: "test", command: fixture.command("delayed", "10") },
+      { unresponsiveAfterMs: 0 },
+    ),
   )
   const replacement = await Bun.file(registration).json()
   fixture.track(replacement.pid)
 
-  expect((await Bun.file(registration + ".requests").text()).trim().split("\n")).toHaveLength(3)
+  expect((await Bun.file(registration + ".requests").text()).trim()).toBe(String(existing.pid))
   expect(await existing.exited).toBe(stoppedExitCode)
   expect(replacement.pid).not.toBe(original.pid)
   expect(endpoint.url).toBe(replacement.url)

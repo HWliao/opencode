@@ -17,12 +17,17 @@ export type Args = {
   readonly onStart?: EnsureOptions["onStart"]
 }
 
-export type Resolved = {
-  readonly endpoint: Endpoint
-  readonly service?: ReturnType<typeof managedService>
-  /** A private server started for this command alone. */
-  readonly standalone?: boolean
-}
+export type Resolved =
+  | {
+      readonly endpoint: Endpoint
+      readonly service?: ReturnType<typeof managedService>
+      readonly standalone?: false
+    }
+  | {
+      readonly endpoint: Effect.Success<ReturnType<typeof start>>
+      readonly service?: undefined
+      readonly standalone: true
+    }
 
 export const resolve = Effect.fn("cli.server-connection.resolve")(function* (args: Args = {}) {
   const serverFlag = yield* Effect.serviceOption(Server).pipe(Effect.map(Option.flatten))
@@ -60,7 +65,11 @@ export const resolve = Effect.fn("cli.server-connection.resolve")(function* (arg
     return { endpoint, service: managedService(options) } satisfies Resolved
   }
   return {
-    endpoint: yield* resolveManaged({ ...options, onStart: args.onStart }, mismatch),
+    endpoint: yield* Service.ensure({
+      ...options,
+      onStart: args.onStart,
+      versionMismatch: mismatch === "ignore" ? undefined : mismatch,
+    }),
     service: managedService(options),
   } satisfies Resolved
 })
@@ -84,18 +93,6 @@ export const shutdownPersistentPty = Effect.fn("cli.server-connection.shutdown-p
   if (!endpoint) return
   const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
   yield* Effect.tryPromise(() => client.experimental.persistentPty.shutdown())
-})
-
-const resolveManaged = Effect.fnUntraced(function* (options: EnsureOptions, mismatch: NonNullable<Args["mismatch"]>) {
-  if (mismatch === "replace") return yield* Service.ensure(options)
-  if (mismatch === "ignore") return yield* Service.ensure({ ...options, version: undefined })
-
-  const compatible = yield* Service.discover(options)
-  if (compatible !== undefined) return compatible
-  const existing = yield* Service.discover({ ...options, version: undefined })
-  if (existing !== undefined)
-    return yield* Effect.fail(new Error("Background server version does not match this client"))
-  return yield* Service.ensure(options)
 })
 
 function connectError(endpoint: Endpoint, cause: unknown) {

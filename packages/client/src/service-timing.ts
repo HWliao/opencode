@@ -6,6 +6,7 @@ export type EnsureTiming = {
   readonly spawnDelay: number
   readonly maxSpawnDelay: number
   readonly promiseTimeout: number
+  readonly unresponsiveAfterMs: number
   readonly stopPollInterval: number
   readonly stopPollAttempts: number
 }
@@ -22,6 +23,8 @@ export const defaultEnsureTiming: EnsureTiming = {
   spawnDelay: 5_000,
   maxSpawnDelay: 30_000,
   promiseTimeout: 120_000,
+  // A loaded host can starve a healthy service for several probe timeouts.
+  unresponsiveAfterMs: 30_000,
   stopPollInterval,
   // Give a stopping service its whole shutdown deadline before SIGKILL cuts its teardown short.
   stopPollAttempts: Math.ceil((shutdownDeadline + shutdownLogFlush) / stopPollInterval),

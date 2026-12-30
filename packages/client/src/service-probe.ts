@@ -1,6 +1,6 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { DiscoverOptions, Endpoint, Info } from "./service.js"
+import type { Endpoint, EnsureOptions, Info } from "./service.js"
 import { defaultEnsureTiming } from "./service-timing.js"
 import { matchesVersion } from "./service-version.js"
 
@@ -19,9 +19,11 @@ export type LocalService = {
  * What `ensure()` does with a registered service that answered: return it, keep polling while
  * it starts, replace it because its version does not meet the requirement, or fail.
  */
-export function decide(service: LocalService, options: DiscoverOptions) {
-  if (!matchesVersion(service.version, options))
+export function decide(service: LocalService, options: EnsureOptions) {
+  if (!matchesVersion(service.version, options)) {
+    if (options.versionMismatch === "error") return fail("Background server version does not match this client")
     return { _tag: "replace", pty: service.state === "ready" ? "handoff" : "clear" } as const
+  }
   if (!service.compatible)
     return fail(
       "Background service uses an incompatible health protocol. Update this client or explicitly restart the service.",

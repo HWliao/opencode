@@ -8,7 +8,7 @@ import { Writable } from "node:stream"
 import { ACP } from "../../acp/agent"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
-import { Standalone } from "../../services/standalone"
+import { ServerConnection } from "../../services/server-connection"
 
 export default Runtime.handler(
   Commands.commands.acp,
@@ -22,12 +22,12 @@ export default Runtime.handler(
       })
     }
     process.env.OPENCODE_CLIENT = "acp"
-    const endpoint = yield* Standalone.start()
-    const client = yield* OpenCode.make({ baseUrl: endpoint.url }).pipe(
+    const server = yield* ServerConnection.resolve({ mismatch: "error" })
+    const client = yield* OpenCode.make({ baseUrl: server.endpoint.url }).pipe(
       Effect.provideServiceEffect(
         HttpClient.HttpClient,
         HttpClient.HttpClient.pipe(
-          Effect.map(HttpClient.mapRequest(HttpClientRequest.setHeaders(Service.headers(endpoint) ?? {}))),
+          Effect.map(HttpClient.mapRequest(HttpClientRequest.setHeaders(Service.headers(server.endpoint) ?? {}))),
         ),
       ),
       Effect.provide(FetchHttpClient.layer),
@@ -41,16 +41,18 @@ export default Runtime.handler(
             : undefined,
         ),
       ),
-      endpoint.exited.pipe(
-        Effect.match({
-          onSuccess: (code) => `code ${code}`,
-          onFailure: (error) =>
-            error.cause instanceof CrossSpawnSpawner.KilledBySignal ? `signal ${error.cause.signal}` : error.message,
-        }),
-        Effect.map((reason) => `server exited unexpectedly (${reason})`),
-      ),
+      server.standalone
+        ? server.endpoint.exited.pipe(
+            Effect.match({
+              onSuccess: (code) => `code ${code}`,
+              onFailure: (error) =>
+                error.cause instanceof CrossSpawnSpawner.KilledBySignal ? `signal ${error.cause.signal}` : error.message,
+            }),
+            Effect.map((reason) => `server exited unexpectedly (${reason})`),
+          )
+        : Effect.never,
     )
-    // Exit directly: closing the scope would wait on the server's graceful shutdown, and its lease pipe ends it anyway.
+    // Exit directly so a private server can shut down via its lease pipe without delaying the ACP client.
     yield* Effect.sync(() => {
       if (failure) process.stderr.write(`opencode acp: ${failure}\n`)
       process.exit(failure ? 1 : 0)
